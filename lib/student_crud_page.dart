@@ -14,55 +14,22 @@ class _StudentCrudPageState extends State<StudentCrudPage> {
   final nameController = TextEditingController();
   final courseController = TextEditingController();
 
-  CollectionReference<Map<String, dynamic>>? students;
-  Stream<QuerySnapshot<Map<String, dynamic>>>? studentStream;
+  late final CollectionReference<Map<String, dynamic>> students;
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> studentStream;
 
   String? editingId;
   bool saving = false;
   bool deleting = false;
-  bool isAuthenticating = true;
-  String? authErrorMessage;
 
   @override
   void initState() {
     super.initState();
-    initFirebaseSession();
-  }
-
-  Future<void> initFirebaseSession() async {
-    setState(() {
-      isAuthenticating = true;
-      authErrorMessage = null;
-    });
-
-    try {
-      var user = FirebaseAuth.instance.currentUser;
-      user ??= await FirebaseAuth.instance.authStateChanges().first;
-      if (user == null) {
-        final cred = await FirebaseAuth.instance.signInAnonymously();
-        user = cred.user;
-      }
-
-      final uid = user!.uid;
-      students = FirebaseFirestore.instance
-          .collection('users')
-          .doc(uid)
-          .collection('students');
-      studentStream = students!.snapshots();
-
-      if (mounted) {
-        setState(() {
-          isAuthenticating = false;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          isAuthenticating = false;
-          authErrorMessage = e.toString();
-        });
-      }
-    }
+    final uid = FirebaseAuth.instance.currentUser!.uid;
+    students = FirebaseFirestore.instance
+        .collection('users')
+        .doc(uid)
+        .collection('students');
+    studentStream = students.snapshots();
   }
 
   void showMessage(String message) {
@@ -82,7 +49,7 @@ class _StudentCrudPageState extends State<StudentCrudPage> {
 
   // CREATE or UPDATE
   Future<void> saveStudent() async {
-    if (saving || deleting || students == null) return;
+    if (saving || deleting) return;
 
     if (!formKey.currentState!.validate()) {
       return;
@@ -101,10 +68,10 @@ class _StudentCrudPageState extends State<StudentCrudPage> {
     try {
       if (id == null) {
         // CREATE: generate a new document.
-        await students!.add(data);
+        await students.add(data);
       } else {
         // UPDATE: modify the selected document.
-        await students!.doc(id).update(data);
+        await students.doc(id).update(data);
       }
 
       if (!mounted) return;
@@ -144,7 +111,7 @@ class _StudentCrudPageState extends State<StudentCrudPage> {
   Future<void> deleteStudent(
     QueryDocumentSnapshot<Map<String, dynamic>> document,
   ) async {
-    if (saving || deleting || students == null) return;
+    if (saving || deleting) return;
 
     setState(() {
       deleting = true;
@@ -179,7 +146,7 @@ class _StudentCrudPageState extends State<StudentCrudPage> {
 
       if (!mounted || confirmed != true) return;
 
-      await students!.doc(document.id).delete();
+      await students.doc(document.id).delete();
 
       if (!mounted) return;
       if (editingId == document.id) {
@@ -222,72 +189,6 @@ class _StudentCrudPageState extends State<StudentCrudPage> {
   @override
   Widget build(BuildContext context) {
     final busy = saving || deleting;
-
-    if (isAuthenticating) {
-      return Scaffold(
-        appBar: AppBar(
-          title: const Text('Student Records'),
-        ),
-        body: const Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              CircularProgressIndicator(),
-              SizedBox(height: 16),
-              Text('Connecting to Firebase...'),
-            ],
-          ),
-        ),
-      );
-    }
-
-    if (authErrorMessage != null || students == null) {
-      return Scaffold(
-        appBar: AppBar(
-          title: const Text('Student Records'),
-        ),
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.warning_amber_rounded,
-                  size: 64,
-                  color: Colors.amber,
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  'Anonymous Authentication Required',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  'Anonymous Sign-in is not enabled in your Firebase Console.\n\n'
-                  'To enable it:\n'
-                  '1. Open Firebase Console -> oliva-student-app\n'
-                  '2. Go to Authentication -> Sign-in method\n'
-                  '3. Click Anonymous, toggle Enable, and click Save.\n'
-                  '4. Then tap Retry below.',
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 24),
-                ElevatedButton.icon(
-                  onPressed: initFirebaseSession,
-                  icon: const Icon(Icons.refresh),
-                  label: const Text('Retry Connection'),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
 
     return Scaffold(
       appBar: AppBar(

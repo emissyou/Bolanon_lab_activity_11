@@ -1,24 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-
 import 'firebase_options.dart';
-import 'login_screen.dart';
+import 'auth_gate.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
-  try {
-    // Await persisted auth session from browser storage
-    final initialUser = await FirebaseAuth.instance.authStateChanges().first;
-    if (initialUser == null) {
-      await FirebaseAuth.instance.signInAnonymously();
-    }
-  } catch (e) {
-    debugPrint('Anonymous auth error in main: $e');
-  }
   runApp(const StudentApp());
 }
 
@@ -31,10 +20,12 @@ class StudentApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: 'Student Application',
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: Colors.indigo,
+        ),
         useMaterial3: true,
       ),
-      home: const LoginScreen(),
+      home: const AuthGate(),
     );
   }
 }
